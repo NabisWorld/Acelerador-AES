@@ -28,3 +28,6 @@ work.lib++/
 netlist/
 
 libs/
+
+__pycache__/
+*.pyc
