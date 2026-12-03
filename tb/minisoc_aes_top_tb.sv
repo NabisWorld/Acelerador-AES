@@ -1057,6 +1057,7 @@ module minisoc_aes_top_tb;
     // ============================================================
 
     task automatic print_summary();
+
         $display("");
         $display("================================================");
         $display("     MINISOC AES - VERIFICATION SUMMARY");
@@ -1071,6 +1072,28 @@ module minisoc_aes_top_tb;
         $display("Total checks     : %0d", total_checks);
         $display("Passed checks    : %0d", passed_checks);
         $display("Failed checks    : %0d", failed_checks);
+
+        $display("================================================");
+
+        // Validacao do resultado geral
+        if ((total_cases == TOTAL_TEST_CASES) &&
+            (passed_cases == TOTAL_TEST_CASES) &&
+            (failed_cases == 0) &&
+            (total_checks > 0) &&
+            (passed_checks == total_checks) &&
+            (failed_checks == 0)) begin
+
+            $display("AES ENGINE VERIFICATION: PASS");
+
+        end else begin
+
+            $display("AES ENGINE VERIFICATION: FAIL");
+
+        end
+
+        $display("================================================");
+
+    endtask
 
     // ============================================================
     // 20. Execucao principal do testbench
