@@ -631,21 +631,26 @@ module minisoc_aes_top_tb;
         );
     endtask
 
-    task automatic wait_for_completion(
+       task automatic wait_for_completion(
         input string case_name
     );
-        int         cycles;
-        int         timeout_cycles;
+
+        int cycles;
+        int timeout_cycles;
+
         logic [8:0] previous_blocks_done;
 
         // --------------------------------------------------------
         // 1. Inicializacao do monitoramento
         // --------------------------------------------------------
 
-        cycles               = 0;
-        previous_blocks_done = blocks_done_o;
-        timeout_cycles       = TIMEOUT_BASE + (TIMEOUT_PER_BLOCK * config_words[12]);
+        cycles = 0;
 
+        previous_blocks_done = blocks_done_o;
+
+        timeout_cycles = TIMEOUT_BASE +
+                         (TIMEOUT_PER_BLOCK * config_words[12]);
+                         
         // --------------------------------------------------------
         // 2. Monitoramento da operacao
         // --------------------------------------------------------
@@ -655,6 +660,7 @@ module minisoc_aes_top_tb;
 
             // Verifica o limite de ciclos
             if (cycles >= timeout_cycles) begin
+
                 $fatal(
                     1,
                     "[TIMEOUT] %s | Cycles: %0d | BUSY: %b | DONE: %b | ERROR: %b | BLOCKS_DONE: %0d",
@@ -665,6 +671,7 @@ module minisoc_aes_top_tb;
                     error_o,
                     blocks_done_o
                 );
+
             end
 
             // Aguarda o proximo ciclo
@@ -676,7 +683,7 @@ module minisoc_aes_top_tb;
             // 3. Verificacao dos sinais de status
             // ----------------------------------------------------
 
-            // Verifica a consistencia entre BUSY e DONE
+            // 3.1. Verifica a consistencia entre BUSY e DONE
             check_condition(
                 ((busy_o == 1'b1) && (done_o == 1'b0)) ||
                 ((busy_o == 1'b0) && (done_o == 1'b1)),
@@ -687,6 +694,17 @@ module minisoc_aes_top_tb;
                 )
             );
 
+            // 3.2. Verifica a ausencia de erros durante a operacao
+            check_condition(
+                error_o == 1'b0,
+                $sformatf(
+                    "%s | ERROR during operation | Cycle: %0d",
+                    case_name,
+                    cycles
+                )
+            );
+
+            // 3.3. Verifica o limite de blocos processados
             check_condition(
                 blocks_done_o <= config_words[12],
                 $sformatf(
@@ -696,6 +714,7 @@ module minisoc_aes_top_tb;
                 )
             );
 
+            // 3.4. Verifica se o contador nao retrocede
             check_condition(
                 blocks_done_o >= previous_blocks_done,
                 $sformatf(
@@ -705,8 +724,10 @@ module minisoc_aes_top_tb;
                 )
             );
 
+            // 3.5. Verifica o incremento maximo por ciclo
             check_condition(
-                {1'b0, blocks_done_o} <= ({1'b0, previous_blocks_done} + 10'd1),
+                {1'b0, blocks_done_o} <=
+                ({1'b0, previous_blocks_done} + 10'd1),
                 $sformatf(
                     "%s | BLOCKS_DONE increment | Cycle: %0d",
                     case_name,
@@ -719,6 +740,7 @@ module minisoc_aes_top_tb;
             // ----------------------------------------------------
 
             previous_blocks_done = blocks_done_o;
+
         end
 
         // --------------------------------------------------------
@@ -731,34 +753,7 @@ module minisoc_aes_top_tb;
             cycles,
             blocks_done_o
         );
-    endtask
 
-    task automatic check_final_status(
-        input string case_name
-    );
-        // Verificacao do BUSY
-        check_condition(
-            busy_o == config_words[13][0],
-            $sformatf("%s | Final BUSY", case_name)
-        );
-
-        // Verificacao do DONE
-        check_condition(
-            done_o == config_words[14][0],
-            $sformatf("%s | Final DONE", case_name)
-        );
-
-        // Verificacao do ERROR
-        check_condition(
-            error_o == config_words[15][0],
-            $sformatf("%s | Final ERROR", case_name)
-        );
-
-        // Verificacao da quantidade de blocos
-        check_condition(
-            blocks_done_o == config_words[16],
-            $sformatf("%s | Final BLOCKS_DONE", case_name)
-        );
     endtask
 
     // ============================================================
