@@ -319,6 +319,7 @@ module minisoc_top (
                                 status_active_seen_q && status_idle_sync_q[1] &&
                                 cmd_src_ready;
 
+
     always_ff @(posedge clk or negedge ref_rst_n) begin
         if (!ref_rst_n) begin
             cmd_pending_q        <= 1'b0;
@@ -342,44 +343,51 @@ module minisoc_top (
                 // na admissao; invalido preserva DONE e BLOCKS_DONE.
                 // ERROR local evita interpretar DONE antigo como sucesso.
                 error_visible_q <= !cfg_supported;
+
                 if (cfg_supported) begin
                     done_visible_q   <= 1'b0;
                     blocks_visible_q <= '0;
                 end
+
             end else if (cmd_pending_q) begin
+
                 // Nao usa aes_grant diretamente no dominio clk.
                 if (mem_sel_eff && !ownership_busy && !ext_grant &&
                     sys_ready_sync_q[1])
                     dispatch_epoch_q <= expected_epoch_q;
 
+                // A conclusao da operacao tem prioridade sobre
+                // as atualizacoes intermediarias de status.
+                if (operation_complete) begin
+                    cmd_pending_q        <= 1'b0;
+                    terminal_seen_q      <= 1'b0;
+                    status_active_seen_q <= 1'b0;
+                    error_visible_q      <= status_error;
 
-        // A conclusao da operacao tem prioridade sobre as
-        // atualizacoes intermediarias de status.
-        if (operation_complete) begin
-            cmd_pending_q        <= 1'b0;
-            terminal_seen_q      <= 1'b0;
-            status_active_seen_q <= 1'b0;
-            error_visible_q      <= status_error;
+                    // Publica resultado terminal para
+                    // configuracoes validas.
+                    if (accepted_cfg_valid_q) begin
+                        done_visible_q   <= status_done && !status_error;
+                        blocks_visible_q <= status_blocks_done;
+                    end
 
-            // Publica resultado terminal para configuracoes validas.
-            if (accepted_cfg_valid_q) begin
-                done_visible_q   <= status_done && !status_error;
-                blocks_visible_q <= status_blocks_done;
-            end
+                    // Configuracao invalida preserva o ultimo resultado,
+                    // inclusive se o AES sofreu reset operacional.
 
-            // Configuracao invalida preserva o ultimo resultado,
-            // inclusive se o AES sofreu reset operacional.
-        end else begin
-            // Registra atividade do transporte de status.
-            if (!status_idle_sync_q[1])
-                status_active_seen_q <= 1'b1;
+                end else begin
 
-            // Processa apenas status da operacao corrente.
-            if (matching_status) begin
-                if (terminal_status) begin
-                    terminal_seen_q <= 1'b1;
-                end else if (status_busy && accepted_cfg_valid_q) begin
-                    blocks_visible_q <= status_blocks_done;
+                    // Registra atividade do transporte de status.
+                    if (!status_idle_sync_q[1])
+                        status_active_seen_q <= 1'b1;
+
+                    // Processa apenas status da operacao corrente.
+                    if (matching_status) begin
+                        if (terminal_status) begin
+                            terminal_seen_q <= 1'b1;
+                        end else if (status_busy && accepted_cfg_valid_q) begin
+                            blocks_visible_q <= status_blocks_done;
+                        end
+                    end
                 end
             end
         end
