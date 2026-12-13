@@ -118,13 +118,11 @@ module minisoc_aes_top (
 
     // Controle da expansao de chave.
     logic key_start_q;
-    logic key_busy;
     logic key_done;
     logic keys_valid;
 
     // Controle do datapath.
     logic dp_start_q;
-    logic dp_busy;
     logic dp_done;
 
     logic [127:0] dp_result;
@@ -146,7 +144,7 @@ module minisoc_aes_top (
         .round_sel_i  (round_sel),
 
         .round_key_o  (round_key),
-        .busy_o       (key_busy),
+        .busy_o       (),
         .done_o       (key_done),
         .keys_valid_o (keys_valid)
     );
@@ -167,7 +165,7 @@ module minisoc_aes_top (
 
         .round_sel_o  (round_sel),
         .block_o      (dp_result),
-        .busy_o       (dp_busy),
+        .busy_o       (),
         .done_o       (dp_done)
     );
 
