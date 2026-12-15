@@ -262,12 +262,17 @@ module minisoc_cdc_status (
     // - Nao existir um novo START;
     // - O transporte tiver concluido o handshake.
 
-    assign status_idle_o =
-        src_rst_n &&
-        !tracking_q &&
-        !aes_start_i &&
-        status_tx_ready;
-
+    always_ff @(posedge sys_clk_i or negedge src_rst_n) begin
+        if (!src_rst_n) begin
+            status_idle_o <= 1'b0;
+        end
+        else begin
+            status_idle_o <=
+                !tracking_q &&
+                !aes_start_i &&
+                status_tx_ready;
+        end
+    end
 
     // =====================================================
     // 10. MECANISMO DE TRANSPORTE CDC
