@@ -31,3 +31,15 @@ libs/
 
 __pycache__/
 *.pyc
+# Local synthesis artifacts
+/syn/runs/
+
+# Local SpyGlass execution artifacts
+/cdc/
+/spyglass/
+
+# Local verification artifacts
+/verification/
+
+# Local Synopsys execution report
+/semana5_synopsys.txt

@@ -1,0 +1,19 @@
+current_design minisoc_top
+
+# Primary clocks
+clock -name clk -period 0.5
+clock -name spi_sclk -period 40.0
+clock -name mem_clk -period 5.0
+
+# Global active-low reset
+reset -name rst_n -value 0
+
+# Memory ownership: AES
+set_case_analysis -name minisoc_top.u_mem_ownership.route_aes_q -value 1
+
+# PLL divider: /1
+set_case_analysis -name "minisoc_top.u_pll.div_sel_q[0]" -value 0
+set_case_analysis -name "minisoc_top.u_pll.div_sel_q[1]" -value 0
+
+# Diagnostic: clock propagation through gate enable
+clock_sense -pins "minisoc_top.u_mem_ownership.aes_gate_q_reg.Q"

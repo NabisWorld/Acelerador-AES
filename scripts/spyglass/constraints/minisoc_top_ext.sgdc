@@ -1,0 +1,12 @@
+current_design minisoc_top
+
+# Primary clocks
+clock -name clk -period 0.5
+clock -name spi_sclk -period 40.0
+clock -name mem_clk -period 5.0
+
+# Global active-low reset
+reset -name rst_n -value 0
+
+# Static memory routing scenario: external
+set_case_analysis -name minisoc_top.u_mem_ownership.route_aes_q -value 0

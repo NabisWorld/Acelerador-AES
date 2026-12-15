@@ -1,0 +1,17 @@
+# =====================================================
+# Projeto: Acelerador AES
+# Semana 7 - CDC baseline
+# Modulo: minisoc_spi
+# =====================================================
+
+current_design minisoc_spi
+
+# Clock always-on: 2 GHz.
+clock -name minisoc_spi.clk_i -domain AON -period 0.5
+
+# Clock SPI: 25 MHz.
+clock -name minisoc_spi.spi_sclk_i -domain SPI -period 40.0
+
+# Reset global ativo em nivel baixo.
+reset -name minisoc_spi.rst_n_i -value 0
+

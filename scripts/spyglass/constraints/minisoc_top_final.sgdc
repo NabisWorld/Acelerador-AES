@@ -1,0 +1,25 @@
+current_design minisoc_top
+
+# Clock domains
+clock -name clk -domain REF -period 0.5
+clock -name spi_sclk -domain SPI -period 40.0
+clock -name mem_clk -domain MEM -period 5.0
+
+# Conservative CDC domain for AES
+clock -name minisoc_top.sys_clk -domain AES -period 0.5
+
+# Global reset
+reset -name rst_n -value 0
+
+# External memory interface
+abstract_port -ports mem_i_addr -clock mem_clk
+abstract_port -ports mem_i_data -clock mem_clk
+abstract_port -ports mem_i_wr_en -clock mem_clk
+abstract_port -ports mem_o_data -clock mem_clk
+
+# SPI interface
+abstract_port -ports spi_mosi -clock spi_sclk
+abstract_port -ports spi_miso -clock spi_sclk
+
+# Clock gating enable
+clock_sense -pins "minisoc_top.u_mem_ownership.aes_gate_q_reg.Q"
