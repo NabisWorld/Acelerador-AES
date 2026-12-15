@@ -54,16 +54,17 @@ module minisoc_memory (
     // Selecao do proprietario
     // ========================================================================
 
-    // PENDENCIA DE MICROARQUITETURA:
-    // A multiplexacao direta dos clocks pode gerar transicoes indevidas
-    // durante a troca de ownership.
+    // Selecao do porto unico da memoria.
     //
-    // Nesta etapa, a troca deve ocorrer com o AES ocioso, sem operacao
-    // externa em andamento, com ambos os clocks em nivel baixo e com
-    // os sinais estabilizados antes da proxima borda ativa.
+    // A troca de ownership e controlada externamente
+    // pelo modulo minisoc_mem_ownership, que implementa
+    // a estrategia break-before-make.
     //
-    // O mecanismo definitivo de troca segura de clock sera avaliado
-    // durante a integracao completa do MiniSoC.
+    // A mudanca de rota deve ocorrer com os clocks
+    // efetivos desabilitados e os acessos encerrados.
+    //
+    // A seguranca fisica do gating e do multiplexador
+    // depende da validacao CDC e de timing.
 
     assign ram_clk = mem_sel_aes_i ? sys_clk_i : mem_clk_i;
 
