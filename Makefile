@@ -125,13 +125,33 @@ clean:
 
 help:
 	@echo "MiniSoC AES - Trilha RTL Design"
-	@echo "  make semana1            Semana 1 - Synopsys"
-	@echo "  make semana2            Semana 2 - Synopsys"
-	@echo "  make semana3-synopsys   Semana 3 - Synopsys"
-	@echo "  make semana4-synopsys   Semana 4 - Synopsys"
-	@echo "  make semana5-synopsys   Semana 5 - Synopsys"
-	@echo "  make WEEK=2 syntax      Analise com Vlogan"
-	@echo "  make clean              Limpa arquivos temporarios"
+	@echo ""
+	@echo "REGRESSOES SEMANAIS"
+	@echo "  make semana1"
+	@echo "  make semana2"
+	@echo "  make semana3-synopsys"
+	@echo "  make semana4-synopsys"
+	@echo "  make semana5-synopsys"
+	@echo "  make semana6-synopsys"
+	@echo "  make semana7-synopsys"
+	@echo ""
+	@echo "TESTES INDIVIDUAIS"
+	@echo "  make test-aes-engine"
+	@echo "  make test-memory"
+	@echo "  make test-cdc-cmd"
+	@echo "  make test-cdc-status"
+	@echo "  make test-ownership"
+	@echo "  make test-reset"
+	@echo "  make test-top"
+	@echo ""
+	@echo "ANALISE ESTATICA"
+	@echo "  make lint-spyglass"
+	@echo "  make cdc-spyglass"
+	@echo ""
+	@echo "UTILITARIOS"
+	@echo "  make WEEK=2 syntax"
+	@echo "  make clean"
+	@echo "  make help"
 
 .PHONY: all check syntax compile run semana1 \
         semana2 semana2-synopsys \
@@ -251,3 +271,136 @@ semana5-synopsys:
 	./simv_spi_pll_vcs
 
 	@echo "PASS: Semana 5 - Testes Synopsys concluidos!"
+
+# ==============================================================================
+# SEMANA 6 - AES ENGINE E MEMORIA COMPARTILHADA
+# ==============================================================================
+
+SEMANA6_AES_RTL := $(sort $(wildcard $(AES_DIR)/*.sv))
+
+SEMANA6_MEM_RTL := $(RTL_DIR)/minisoc_mem/minisoc_memory.sv
+
+VERIFY_DIR := verification/make
+
+VCS_VERIFY_FLAGS := -full64 -sverilog \
+    -timescale=$(TIMESCALE)
+
+.PHONY: test-aes-engine test-memory semana6-synopsys
+
+test-aes-engine:
+	@echo "==> Verificando AES Engine..."
+	@mkdir -p $(VERIFY_DIR)/aes
+	vcs $(VCS_VERIFY_FLAGS) \
+		-top minisoc_aes_top_tb \
+		$(SEMANA6_AES_RTL) \
+		$(TB_DIR)/minisoc_aes_top_tb.sv \
+		-Mdir=$(VERIFY_DIR)/aes/csrc \
+		-o $(VERIFY_DIR)/aes/simv \
+		-l $(VERIFY_DIR)/aes/compile.log
+	./$(VERIFY_DIR)/aes/simv \
+		-l $(VERIFY_DIR)/aes/simulation.log
+
+test-memory:
+	@echo "==> Verificando memoria compartilhada..."
+	@mkdir -p $(VERIFY_DIR)/memory
+	vcs $(VCS_VERIFY_FLAGS) \
+		-top minisoc_memory_tb \
+		$(SEMANA6_MEM_RTL) \
+		$(TB_DIR)/minisoc_memory_tb.sv \
+		-Mdir=$(VERIFY_DIR)/memory/csrc \
+		-o $(VERIFY_DIR)/memory/simv \
+		-l $(VERIFY_DIR)/memory/compile.log
+	./$(VERIFY_DIR)/memory/simv \
+		-l $(VERIFY_DIR)/memory/simulation.log
+
+semana6-synopsys:
+	@$(MAKE) test-aes-engine
+	@$(MAKE) test-memory
+	@echo "==> Semana 6: execucoes concluidas."
+
+# ==============================================================================
+# SEMANA 7 - INTEGRACAO DO TOP-LEVEL E CDC
+# ==============================================================================
+
+CDC_DIR  := $(RTL_DIR)/minisoc_cdc
+CTRL_DIR := $(RTL_DIR)/minisoc_ctrl
+MEM_DIR  := $(RTL_DIR)/minisoc_mem
+
+SEMANA7_RTL := $(sort $(wildcard $(AES_DIR)/*.sv)) \
+    $(sort $(wildcard $(RTL_DIR)/minisoc_spi/*.sv)) \
+    $(sort $(wildcard $(RTL_DIR)/minisoc_pll/*.sv)) \
+    $(sort $(wildcard $(MEM_DIR)/*.sv)) \
+    $(sort $(wildcard $(CDC_DIR)/*.sv)) \
+    $(sort $(wildcard $(CTRL_DIR)/*.sv)) \
+    $(RTL_DIR)/minisoc_top.sv
+
+# Funcao auxiliar para compilacao e simulacao.
+# Argumentos: diretorio, top do TB, arquivos RTL.
+
+define run_verification
+	@mkdir -p $(VERIFY_DIR)/$(1)
+	vcs $(VCS_VERIFY_FLAGS) \
+		-top $(2) \
+		$(3) \
+		$(TB_DIR)/$(2).sv \
+		-Mdir=$(VERIFY_DIR)/$(1)/csrc \
+		-o $(VERIFY_DIR)/$(1)/simv \
+		-l $(VERIFY_DIR)/$(1)/compile.log
+	./$(VERIFY_DIR)/$(1)/simv \
+		-l $(VERIFY_DIR)/$(1)/simulation.log
+endef
+
+.PHONY: test-cdc-cmd test-cdc-status \
+        test-ownership test-reset test-top \
+        semana7-synopsys
+
+test-cdc-cmd:
+	$(call run_verification,cdc_cmd,minisoc_cdc_cmd_tb,$(CDC_DIR)/minisoc_cdc_cmd.sv)
+
+test-cdc-status:
+	$(call run_verification,cdc_status,minisoc_cdc_status_tb,$(CDC_DIR)/minisoc_cdc_cmd.sv $(CDC_DIR)/minisoc_cdc_status.sv)
+
+test-ownership:
+	$(call run_verification,ownership,minisoc_mem_ownership_tb,$(MEM_DIR)/minisoc_memory.sv $(MEM_DIR)/minisoc_mem_ownership.sv)
+
+test-reset:
+	$(call run_verification,reset,minisoc_reset_ctrl_tb,$(CTRL_DIR)/minisoc_reset_ctrl.sv)
+
+test-top:
+	$(call run_verification,top,minisoc_top_tb,$(SEMANA7_RTL))
+
+semana7-synopsys:
+	@$(MAKE) test-cdc-cmd
+	@$(MAKE) test-cdc-status
+	@$(MAKE) test-ownership
+	@$(MAKE) test-reset
+	@$(MAKE) test-top
+	@echo "==> Semana 7: execucoes concluidas."
+
+	# ==============================================================================
+# SPYGLASS - LINT E CDC ESTRUTURAL
+# ==============================================================================
+
+SPYGLASS_SCRIPTS := $(CURDIR)/scripts/spyglass
+
+SPYGLASS_RUN_DIR := $(CURDIR)/spyglass/make_runs
+
+SPYGLASS_MEM_LIMIT := 8388608
+
+.PHONY: lint-spyglass cdc-spyglass
+
+lint-spyglass:
+	@command -v sg_shell >/dev/null 2>&1 || \
+		{ echo "ERRO: sg_shell nao encontrado"; exit 1; }
+	@mkdir -p $(SPYGLASS_RUN_DIR)/lint
+	cd $(SPYGLASS_RUN_DIR)/lint && \
+		ulimit -v $(SPYGLASS_MEM_LIMIT) && \
+		sg_shell -tcl $(SPYGLASS_SCRIPTS)/run_lint.tcl
+
+cdc-spyglass:
+	@command -v sg_shell >/dev/null 2>&1 || \
+		{ echo "ERRO: sg_shell nao encontrado"; exit 1; }
+	@mkdir -p $(SPYGLASS_RUN_DIR)/cdc
+	cd $(SPYGLASS_RUN_DIR)/cdc && \
+		ulimit -v $(SPYGLASS_MEM_LIMIT) && \
+		sg_shell -tcl $(SPYGLASS_SCRIPTS)/run_cdc.tcl
