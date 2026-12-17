@@ -31,6 +31,7 @@ libs/
 
 __pycache__/
 *.pyc
+
 # Local synthesis artifacts
 /syn/runs/
 
@@ -43,3 +44,56 @@ __pycache__/
 
 # Local Synopsys execution report
 /semana5_synopsys.txt
+
+# ============================================================
+# Confidential technology files - NEVER COMMIT
+# ============================================================
+
+pdk/
+PDK/
+
+*.[dD][bB]
+*.[lL][iI][bB]
+*.[lL][eE][fF]
+*.[nN][dD][mM]
+*.[gG][dD][sS]
+*.gdsii
+*.oas
+*.tf
+*.tluplus
+*.itf
+*.tech
+*.techlef
+*.spice
+*.cdl
+
+*.db.gz
+*.lib.gz
+*.lef.gz
+*.gds.gz
+*.ndm.gz
+
+# ============================================================
+# Generated synthesis and physical implementation artifacts
+# ============================================================
+
+*.ddc
+*.dlib
+*.sdf
+*.spef
+*.saif
+*.rpt
+
+*_mapped.v
+*_mapped.sv
+*_mapped.sdc
+*_elaborated.ddc
+*_checkpoint.ddc
+
+# ============================================================
+# Local-only synthesis configuration and documentation
+# ============================================================
+
+/syn/private/
+/syn/blackboxes/
+/docs/internal/
