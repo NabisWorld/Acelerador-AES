@@ -97,3 +97,7 @@ PDK/
 /syn/private/
 /syn/blackboxes/
 /docs/internal/
+
+# Local Formality execution artifacts
+/formal/runs/
+/formal/private/
