@@ -121,7 +121,6 @@ Execute os comandos na raiz do repositório, com as ferramentas necessárias dis
 ### 7.1. Regressões semanais
 
 ```bash
-make semana1
 make semana2
 make semana3-synopsys
 make semana4-synopsys
@@ -134,6 +133,7 @@ make semana7-synopsys
 
 ```bash
 make test-aes-engine
+make test-aes-control
 make test-memory
 make test-cdc-cmd
 make test-cdc-status
@@ -149,7 +149,7 @@ make lint-spyglass
 make cdc-spyglass
 ```
 
-Os scripts de análise estática utilizam as restrições disponíveis em `scripts/spyglass/constraints/`. A execução integral da automação das semanas 6 e 7 ainda necessita de validação. Os resultados consolidados dessas semanas correspondem às execuções registradas nos respectivos relatórios, não a uma nova regressão pelo Makefile atualizado.
+Os scripts de análise estática utilizam as restrições disponíveis em `scripts/spyglass/constraints/`. A regressão funcional consolidada das Semanas 2 a 7 foi executada e aprovada em 23/12/2026.
 
 ### 7.4. Ajuda
 
@@ -216,7 +216,7 @@ make semana8-synopsys SYN_PRECHECK_APPROVED=1
 
 A autorização é manual e não comprova que uma elaboração anterior foi revisada. Cada execução cria diretórios locais independentes para preservar os resultados anteriores.
 
-O fluxo Tcl completo foi executado com sucesso. O Makefile consolidado passou pela verificação de pré-requisitos, pelo teste de bloqueio de síntese sem autorização e pelo dry-run da elaboração. Sua execução integral e a repetição das regressões anteriores ainda não foram demonstradas.
+O fluxo Tcl completo foi executado com sucesso. O Makefile consolidado passou pela verificação de pré-requisitos, pelo teste de bloqueio de síntese sem autorização e pelo dry-run da elaboração. A regressão funcional das Semanas 2 a 7 foi posteriormente aprovada. O fluxo completo de síntese pelo Makefile não foi revalidado nesta fase.
 
 ### 8.4. Resultados e dificuldades
 
@@ -271,3 +271,17 @@ O repositório é destinado a fontes próprias do projeto, scripts genéricos, r
 Netlists mapeadas, checkpoints, bancos internos das ferramentas, arquivos de suporte à equivalência, logs, relatórios brutos e métricas derivadas da tecnologia permanecem no ambiente autorizado. A entrega técnica desses materiais deve respeitar as regras de acesso e distribuição do programa.
 
 O `.gitignore` constitui uma proteção preventiva, não uma garantia de confidencialidade. Antes de cada publicação, é necessário revisar o conteúdo dos arquivos candidatos, selecionar explicitamente os arquivos e inspecionar o staging. Não utilizar inclusão indiscriminada nem forçar a inclusão de arquivos ignorados.
+
+## Estabilização da verificação funcional
+
+- Golden Model: PASS.
+- Reprodutibilidade dos vetores: 55/55.
+- Regressão funcional: 21/21 testbenches aprovados.
+- Avisos Lint-[NS]: analisados e não bloqueantes.
+
+Comandos disponíveis:
+
+    make golden-check
+    make regression
+
+Consulte o [relatório de estabilização funcional](docs/reports/estabilizacao_verificacao_v1.0.md).

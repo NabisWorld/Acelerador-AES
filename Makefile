@@ -1,6 +1,6 @@
 # ==============================================================================
 # Makefile - MiniSoC AES | Trilha RTL Design
-# Semanas 1-2: Porta AND, S-box, SubBytes e ShiftRows
+# Semana 2: S-box, SubBytes e ShiftRows
 # Semana 3: MixColumns, AddRoundKey e transformacoes inversas
 # Semana 4: Key Expansion e Datapath AES-128
 # Semana 5: SPI Front-End e PLL mock
@@ -9,12 +9,12 @@
 # Semana 8: Sintese logica e baseline de PPA
 # Use make help para consultar os comandos.
 # ==============================================================================
-.DEFAULT_GOAL := all
+.DEFAULT_GOAL := help
 
 RTL_DIR := rtl
 TB_DIR := tb
 AES_DIR := $(RTL_DIR)/minisoc_aes
-WEEK ?= 1
+WEEK ?= 2
 SBOX := $(AES_DIR)/minisoc_aes_sbox.sv
 SUB := $(AES_DIR)/minisoc_aes_sub_bytes.sv
 SHIFT := $(AES_DIR)/minisoc_aes_shift_rows.sv
@@ -23,23 +23,19 @@ TB_SUB := $(TB_DIR)/minisoc_aes_sub_bytes_tb.sv
 TB_SHIFT := $(TB_DIR)/minisoc_aes_shift_rows_tb.sv
 SBOX_REF := $(TB_DIR)/vectors/aes_sbox_ref.hex
 
-ifeq ($(WEEK),1)
-RTL_FILES := $(RTL_DIR)/porta_and.sv
-TB_FILES := $(TB_DIR)/porta_and_tb.sv
-TOP := porta_and_tb
-else ifeq ($(WEEK),2)
+ifneq ($(WEEK),2)
+$(error WEEK=$(WEEK) invalida; use WEEK=2 para o fluxo basico)
+endif
+
 RTL_FILES := $(SBOX) $(SUB) $(SHIFT)
 TB_FILES := $(TB_SBOX) $(TB_SUB) $(TB_SHIFT)
-else
-$(error WEEK=$(WEEK) invalida; use WEEK=1 ou WEEK=2 para o fluxo basico)
-endif
 
 TIMESCALE := 1ns/1ps
 VLOGAN_FLAGS := -full64 -sverilog -kdb +lint=all -timescale=$(TIMESCALE)
 VCS_FLAGS := -full64 -timescale=$(TIMESCALE) -debug_access+all -kdb
 VCS_VERIFY_FLAGS := -full64 -sverilog -timescale=$(TIMESCALE)
 
-.PHONY: all check syntax compile run semana1 semana2 semana2-synopsys clean help
+.PHONY: all check syntax compile run semana2 semana2-synopsys clean help
 all: run
 
 check:
@@ -49,30 +45,20 @@ check:
 	@echo "==> Ambiente OK."
 
 syntax: check
-	vlogan $(VLOGAN_FLAGS) $(RTL_FILES) $(TB_FILES)
+	$(call run_logged,semana2/analysis.log,vlogan $(VLOGAN_FLAGS) $(RTL_FILES) $(TB_FILES))
 
 compile: syntax
-ifeq ($(WEEK),1)
-	vcs $(VCS_FLAGS) -top $(TOP) -o simv
-else
-	vcs $(VCS_FLAGS) -top minisoc_aes_sbox_tb -o simv_sbox_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_sub_bytes_tb -o simv_sub_bytes_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_shift_rows_tb -o simv_shift_rows_vcs
-endif
+	$(call run_logged,minisoc_aes_sbox_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_sbox_tb -o simv_sbox_vcs)
+	$(call run_logged,minisoc_aes_sub_bytes_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_sub_bytes_tb -o simv_sub_bytes_vcs)
+	$(call run_logged,minisoc_aes_shift_rows_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_shift_rows_tb -o simv_shift_rows_vcs)
 
 run: compile
-ifeq ($(WEEK),1)
-	./simv
-else
 	@test -f $(SBOX_REF) || { echo "ERRO: tabela de referencia ausente"; exit 1; }
-	./simv_sbox_vcs
-	./simv_sub_bytes_vcs
-	./simv_shift_rows_vcs
+	$(call run_checked_simulation,minisoc_aes_sbox_tb,minisoc_aes_sbox_tb,./simv_sbox_vcs)
+	$(call run_checked_simulation,minisoc_aes_sub_bytes_tb,minisoc_aes_sub_bytes_tb,./simv_sub_bytes_vcs)
+	$(call run_checked_simulation,minisoc_aes_shift_rows_tb,minisoc_aes_shift_rows_tb,./simv_shift_rows_vcs)
 	@echo "==> Semana 2: execucoes concluidas; revise os resultados dos TBs."
-endif
 
-semana1:
-	@$(MAKE) WEEK=1 run
 semana2:
 	@$(MAKE) WEEK=2 run
 semana2-synopsys: semana2
@@ -89,7 +75,8 @@ clean:
 help:
 	@echo "MiniSoC AES - Trilha RTL Design"
 	@echo "REGRESSOES SEMANAIS"
-	@echo "  make semana1"
+	@echo "  make regression (Golden Model e Semanas 2 a 7)"
+	@echo "  make golden-check"
 	@echo "  make semana2 (ou semana2-synopsys)"
 	@echo "  make semana3-synopsys"
 	@echo "  make semana4-synopsys"
@@ -97,7 +84,7 @@ help:
 	@echo "  make semana6-synopsys"
 	@echo "  make semana7-synopsys"
 	@echo "TESTES INDIVIDUAIS"
-	@echo "  make test-aes-engine | test-memory"
+	@echo "  make test-aes-engine | test-aes-control | test-memory"
 	@echo "  make test-cdc-cmd | test-cdc-status | test-ownership | test-reset | test-top"
 	@echo "ANALISE ESTATICA"
 	@echo "  make lint-spyglass"
@@ -139,17 +126,17 @@ endef
 .PHONY: semana3-synopsys
 semana3-synopsys:
 	$(call check_vcs_sources,$(SEMANA3_RTL) $(SEMANA3_TB))
-	vlogan $(VLOGAN_FLAGS) $(SEMANA3_RTL) $(SEMANA3_TB)
-	vcs $(VCS_FLAGS) -top minisoc_aes_mix_columns_tb -o simv_mix_columns_vcs
-	./simv_mix_columns_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_add_round_key_tb -o simv_add_round_key_vcs
-	./simv_add_round_key_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_inv_sub_bytes_tb -o simv_inv_sub_bytes_vcs
-	./simv_inv_sub_bytes_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_inv_shift_rows_tb -o simv_inv_shift_rows_vcs
-	./simv_inv_shift_rows_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_inv_mix_columns_tb -o simv_inv_mix_columns_vcs
-	./simv_inv_mix_columns_vcs
+	$(call run_logged,semana3/analysis.log,vlogan $(VLOGAN_FLAGS) $(SEMANA3_RTL) $(SEMANA3_TB))
+	$(call run_logged,minisoc_aes_mix_columns_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_mix_columns_tb -o simv_mix_columns_vcs)
+	$(call run_checked_simulation,minisoc_aes_mix_columns_tb,minisoc_aes_mix_columns_tb,./simv_mix_columns_vcs)
+	$(call run_logged,minisoc_aes_add_round_key_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_add_round_key_tb -o simv_add_round_key_vcs)
+	$(call run_checked_simulation,minisoc_aes_add_round_key_tb,minisoc_aes_add_round_key_tb,./simv_add_round_key_vcs)
+	$(call run_logged,minisoc_aes_inv_sub_bytes_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_inv_sub_bytes_tb -o simv_inv_sub_bytes_vcs)
+	$(call run_checked_simulation,minisoc_aes_inv_sub_bytes_tb,minisoc_aes_inv_sub_bytes_tb,./simv_inv_sub_bytes_vcs)
+	$(call run_logged,minisoc_aes_inv_shift_rows_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_inv_shift_rows_tb -o simv_inv_shift_rows_vcs)
+	$(call run_checked_simulation,minisoc_aes_inv_shift_rows_tb,minisoc_aes_inv_shift_rows_tb,./simv_inv_shift_rows_vcs)
+	$(call run_logged,minisoc_aes_inv_mix_columns_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_inv_mix_columns_tb -o simv_inv_mix_columns_vcs)
+	$(call run_checked_simulation,minisoc_aes_inv_mix_columns_tb,minisoc_aes_inv_mix_columns_tb,./simv_inv_mix_columns_vcs)
 	@echo "==> Semana 3: execucoes concluidas; revise os resultados dos TBs."
 
 # SEMANA 4 - KEY EXPANSION E DATAPATH
@@ -160,11 +147,11 @@ SEMANA4_TB := $(TB_DIR)/minisoc_aes_key_exp_tb.sv $(TB_DIR)/minisoc_aes_dp_tb.sv
 .PHONY: semana4-synopsys
 semana4-synopsys:
 	$(call check_vcs_sources,$(SEMANA4_RTL) $(SEMANA4_TB))
-	vlogan $(VLOGAN_FLAGS) $(SEMANA4_RTL) $(SEMANA4_TB)
-	vcs $(VCS_FLAGS) -top minisoc_aes_key_exp_tb -o simv_key_exp_vcs
-	./simv_key_exp_vcs
-	vcs $(VCS_FLAGS) -top minisoc_aes_dp_tb -o simv_dp_vcs
-	./simv_dp_vcs
+	$(call run_logged,semana4/analysis.log,vlogan $(VLOGAN_FLAGS) $(SEMANA4_RTL) $(SEMANA4_TB))
+	$(call run_logged,minisoc_aes_key_exp_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_key_exp_tb -o simv_key_exp_vcs)
+	$(call run_checked_simulation,minisoc_aes_key_exp_tb,minisoc_aes_key_exp_tb,./simv_key_exp_vcs)
+	$(call run_logged,minisoc_aes_dp_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_aes_dp_tb -o simv_dp_vcs)
+	$(call run_checked_simulation,minisoc_aes_dp_tb,minisoc_aes_dp_tb,./simv_dp_vcs)
 	@echo "==> Semana 4: execucoes concluidas; revise os resultados dos TBs."
 
 # SEMANA 5 - SPI E PLL MOCK
@@ -173,13 +160,13 @@ SEMANA5_TB := $(TB_DIR)/minisoc_spi_tb.sv $(TB_DIR)/minisoc_pll_mock_tb.sv $(TB_
 .PHONY: semana5-synopsys
 semana5-synopsys:
 	$(call check_vcs_sources,$(SEMANA5_RTL) $(SEMANA5_TB))
-	vlogan $(VLOGAN_FLAGS) $(SEMANA5_RTL) $(SEMANA5_TB)
-	vcs $(VCS_FLAGS) -top minisoc_spi_tb -o simv_spi_vcs
-	./simv_spi_vcs
-	vcs $(VCS_FLAGS) -top minisoc_pll_mock_tb -o simv_pll_vcs
-	./simv_pll_vcs
-	vcs $(VCS_FLAGS) -top minisoc_spi_pll_tb -o simv_spi_pll_vcs
-	./simv_spi_pll_vcs
+	$(call run_logged,semana5/analysis.log,vlogan $(VLOGAN_FLAGS) $(SEMANA5_RTL) $(SEMANA5_TB))
+	$(call run_logged,minisoc_spi_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_spi_tb -o simv_spi_vcs)
+	$(call run_checked_simulation,minisoc_spi_tb,minisoc_spi_tb,./simv_spi_vcs)
+	$(call run_logged,minisoc_pll_mock_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_pll_mock_tb -o simv_pll_vcs)
+	$(call run_checked_simulation,minisoc_pll_mock_tb,minisoc_pll_mock_tb,./simv_pll_vcs)
+	$(call run_logged,minisoc_spi_pll_tb/compile.log,vcs $(VCS_FLAGS) -top minisoc_spi_pll_tb -o simv_spi_pll_vcs)
+	$(call run_checked_simulation,minisoc_spi_pll_tb,minisoc_spi_pll_tb,./simv_spi_pll_vcs)
 	@echo "==> Semana 5: execucoes concluidas; revise os resultados dos TBs."
 
 # ==============================================================================
@@ -187,7 +174,50 @@ semana5-synopsys:
 # ==============================================================================
 SEMANA6_AES_RTL := $(sort $(wildcard $(AES_DIR)/*.sv))
 SEMANA6_MEM_RTL := $(RTL_DIR)/minisoc_mem/minisoc_memory.sv
-VERIFY_DIR := verification/make
+ifndef VERIFY_RUN_ID
+VERIFY_RUN_ID := $(shell date +%Y%m%d_%H%M%S_%N)
+endif
+
+export VERIFY_RUN_ID
+VERIFY_DIR := verification/make/$(VERIFY_RUN_ID)
+
+# Mensagens finais esperadas dos testbenches.
+PASS_minisoc_aes_sbox_tb := PASS: Todas as 256 entradas da S-box foram verificadas!
+PASS_minisoc_aes_sub_bytes_tb := PASS: SubBytes da rodada 10!
+PASS_minisoc_aes_shift_rows_tb := PASS: ShiftRows da rodada 10!
+PASS_minisoc_aes_mix_columns_tb := PASS: Todos os testes do MixColumns!
+PASS_minisoc_aes_add_round_key_tb := PASS: Todos os testes do AddRoundKey!
+PASS_minisoc_aes_inv_sub_bytes_tb := PASS: Todos os testes do InvSubBytes!
+PASS_minisoc_aes_inv_shift_rows_tb := PASS: Todos os testes do InvShiftRows!
+PASS_minisoc_aes_inv_mix_columns_tb := PASS: Todos os testes do InvMixColumns!
+PASS_minisoc_aes_key_exp_tb := PASS: Key Expansion AES-128 - todos os testes!
+PASS_minisoc_aes_dp_tb := PASS: Datapath AES-128 - todos os testes!
+PASS_minisoc_spi_tb := PASS: minisoc_spi_tb - todas as verificacoes passaram
+PASS_minisoc_pll_mock_tb := PASS: minisoc_pll_mock_tb - todas as verificacoes passaram
+PASS_minisoc_spi_pll_tb := PASS: minisoc_spi_pll_tb - todas as verificacoes passaram
+PASS_minisoc_aes_top_tb := AES ENGINE VERIFICATION: PASS
+PASS_minisoc_aes_top_control_tb := AES ENGINE CONTROL VERIFICATION: PASS
+PASS_minisoc_memory_tb := PASS: minisoc_memory_tb - todas as verificacoes passaram
+PASS_minisoc_cdc_cmd_tb := CDC COMMAND VERIFICATION: PASS
+PASS_minisoc_cdc_status_tb := CDC STATUS VERIFICATION: PASS
+PASS_minisoc_mem_ownership_tb := MEMORY OWNERSHIP VERIFICATION: PASS
+PASS_minisoc_reset_ctrl_tb := RESET CONTROL VERIFICATION: PASS
+PASS_minisoc_top_tb := MINISOC TOP VERIFICATION: PASS
+
+# Argumentos: caminho relativo do log, comando.
+define run_logged
+	@mkdir -p "$(dir $(VERIFY_DIR)/$(1))"
+	@bash -o pipefail -c 'log="$$1"; shift; "$$@" 2>&1 | tee "$$log"' _ "$(VERIFY_DIR)/$(1)" $(2)
+endef
+
+# Argumentos: diretorio do teste, top do TB, executavel.
+define run_checked_simulation
+	@test -n "$(PASS_$(2))" || { echo "ERRO: criterio ausente para $(2)"; exit 1; }
+	$(call run_logged,$(1)/simulation.log,$(3))
+	@grep -Fxq -- "$(PASS_$(2))" "$(VERIFY_DIR)/$(1)/simulation.log" || { echo "FAIL: Mensagem final ausente para $(2)"; exit 1; }
+	@echo "PASS: $(2) - resultado validado"
+endef
+
 CDC_DIR := $(RTL_DIR)/minisoc_cdc
 CTRL_DIR := $(RTL_DIR)/minisoc_ctrl
 MEM_DIR := $(RTL_DIR)/minisoc_mem
@@ -207,18 +237,23 @@ define run_verification
 	vcs $(VCS_VERIFY_FLAGS) -top $(2) $(3) $(TB_DIR)/$(2).sv \
 		-Mdir=$(VERIFY_DIR)/$(1)/csrc -o $(VERIFY_DIR)/$(1)/simv \
 		-l $(VERIFY_DIR)/$(1)/compile.log
-	./$(VERIFY_DIR)/$(1)/simv -l $(VERIFY_DIR)/$(1)/simulation.log
+	$(call run_checked_simulation,$(1),$(2),./$(VERIFY_DIR)/$(1)/simv)
 endef
 
-.PHONY: test-aes-engine test-memory semana6-synopsys
+.PHONY: test-aes-engine test-aes-control test-memory semana6-synopsys
 .PHONY: test-cdc-cmd test-cdc-status test-ownership test-reset test-top semana7-synopsys
 
 test-aes-engine:
-	$(call run_verification,aes,minisoc_aes_top_tb,$(SEMANA6_AES_RTL))
+	$(call run_verification,aes,minisoc_aes_top_tb,$(SEMANA6_AES_RTL) $(SEMANA6_MEM_RTL))
+
+test-aes-control:
+	$(call run_verification,aes_control,minisoc_aes_top_control_tb,$(SEMANA6_AES_RTL) $(SEMANA6_MEM_RTL))
+
 test-memory:
 	$(call run_verification,memory,minisoc_memory_tb,$(SEMANA6_MEM_RTL))
 semana6-synopsys:
 	@$(MAKE) test-aes-engine
+	@$(MAKE) test-aes-control
 	@$(MAKE) test-memory
 	@echo "==> Semana 6: execucoes concluidas; revise os resultados dos TBs."
 
@@ -229,7 +264,7 @@ test-cdc-status:
 test-ownership:
 	$(call run_verification,ownership,minisoc_mem_ownership_tb,$(MEM_DIR)/minisoc_memory.sv $(MEM_DIR)/minisoc_mem_ownership.sv)
 test-reset:
-	$(call run_verification,reset,minisoc_reset_ctrl_tb,$(CTRL_DIR)/minisoc_reset_ctrl.sv)
+	$(call run_verification,reset,minisoc_reset_ctrl_tb,$(CTRL_DIR)/minisoc_reset_ctrl.sv $(RTL_DIR)/minisoc_pll/minisoc_pll_mock.sv)
 test-top:
 	$(call run_verification,top,minisoc_top_tb,$(SEMANA7_RTL))
 semana7-synopsys:
@@ -239,6 +274,35 @@ semana7-synopsys:
 	@$(MAKE) test-reset
 	@$(MAKE) test-top
 	@echo "==> Semana 7: execucoes concluidas; revise os resultados dos TBs."
+
+
+# GOLDEN MODEL - VALIDACAO E REPRODUCAO
+PYTHON ?= python3
+
+.PHONY: golden-check
+golden-check:
+	@command -v "$(PYTHON)" >/dev/null 2>&1 || { echo "ERRO: Python nao encontrado"; exit 1; }
+	@$(PYTHON) -B -c 'import Crypto; import sys; from pathlib import Path; expected = Path("requirements.txt").read_text().strip(); actual = "pycryptodome==" + Crypto.__version__; sys.exit("ERRO: Dependencia ou ambiente invalido") if actual != expected or not __debug__ else print("PASS: " + actual)'
+	$(call run_logged,golden/model.log,$(PYTHON) -B scripts/test_golden_model.py)
+	@grep -Fxq "GOLDEN MODEL VALIDATION: PASS" "$(VERIFY_DIR)/golden/model.log"
+	$(call run_logged,golden/vectors.log,$(PYTHON) -B scripts/generate_aes_vectors.py --output-dir "$(VERIFY_DIR)/golden/vectors")
+	@grep -Fxq "VECTOR EXPORT: PASS" "$(VERIFY_DIR)/golden/vectors.log"
+	@set -e; base=tb/vectors; generated="$(VERIFY_DIR)/golden/vectors"; cmp "$$base/manifest.txt" "$$generated/manifest.txt"; count=1; while IFS= read -r case_name; do for file in config.hex input.hex expected.hex; do cmp "$$base/$$case_name/$$file" "$$generated/$$case_name/$$file"; count=$$((count + 1)); done; done < "$$generated/manifest.txt"; test "$$count" -eq 55; echo "PASS: $$count/55 arquivos identicos" > "$(VERIFY_DIR)/golden/reproducibility.log"; cat "$(VERIFY_DIR)/golden/reproducibility.log"
+	@echo "PASS: GOLDEN MODEL E VETORES"
+
+# REGRESSAO FUNCIONAL COMPLETA - SEMANAS 2 A 7
+.PHONY: regression
+regression:
+	@echo "===== REGRESSION: $(VERIFY_RUN_ID) ====="
+	@$(MAKE) golden-check
+	@$(MAKE) semana2-synopsys
+	@$(MAKE) semana3-synopsys
+	@$(MAKE) semana4-synopsys
+	@$(MAKE) semana5-synopsys
+	@$(MAKE) semana6-synopsys
+	@$(MAKE) semana7-synopsys
+	@echo "PASS: REGRESSAO FUNCIONAL COMPLETA"
+	@echo "Resultados: $(VERIFY_DIR)"
 
 # SPYGLASS - LINT E CDC ESTRUTURAL
 SPYGLASS_SCRIPTS := $(CURDIR)/scripts/spyglass
